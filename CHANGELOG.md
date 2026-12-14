@@ -1,0 +1,11 @@
+# Historial de cambios
+
+## 0.1.0 · Beta inicial para iPhone
+
+- Experimento táctil con poleas fija y móvil, una carga de 10 kg y lecturas de fuerza, cuerda y altura.
+- Comparación del trabajo ideal y reto sobre la ventaja mecánica.
+- Vibraciones con Core Haptics, sonido sintetizado localmente y ajustes independientes.
+- Alternativa al gesto de arrastre y compatibilidad con VoiceOver y Reducir movimiento.
+- Compilación para iPhone en GitHub Actions, comprobaciones del modelo físico y exportación Ad Hoc opcional.
+
+El modelo omite el rozamiento y la masa de la cuerda y de las poleas. La sensación háptica y el audio quedan pendientes de comprobar en un iPhone real.
