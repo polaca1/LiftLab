@@ -9,6 +9,10 @@ on:
         description: Export an Ad Hoc IPA for registered iPhones
         type: boolean
         default: false
+      publish_beta:
+        description: Publish the unsigned IPA as a GitHub prerelease
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -123,3 +127,45 @@ jobs:
           name: ${{ inputs.signed && 'LiftLab-signed-IPA' || 'LiftLab-unsigned-IPA' }}
           path: dist/
           if-no-files-found: error
+
+  release:
+    if: ${{ inputs.publish_beta && !inputs.signed }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: LiftLab-unsigned-IPA
+          path: dist
+      - name: Publish beta and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          version=$(python3 - <<'PYTHON'
+          import plistlib
+          import re
+          from zipfile import ZipFile
+
+          with ZipFile("dist/LiftLab-unsigned.ipa") as ipa:
+              info = plistlib.loads(ipa.read("Payload/LiftLab.app/Info.plist"))
+              version = info["CFBundleShortVersionString"]
+              if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+                  raise SystemExit(f"Invalid app version: {version}")
+              print(version)
+          PYTHON
+          )
+          {
+            echo 'Beta para iPhone con iOS 17 o posterior, compilada en GitHub Actions.'
+            echo
+            echo 'El IPA requiere firma antes de instalarse. El archivo SHA256SUMS.txt permite verificar la descarga.'
+            echo
+            cat CHANGELOG.md
+          } > "$RUNNER_TEMP/liftlab-release.md"
+          gh release create "v$version" dist/LiftLab-unsigned.ipa dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --title "LiftLab $version · Beta para iPhone" \
+            --notes-file "$RUNNER_TEMP/liftlab-release.md"
