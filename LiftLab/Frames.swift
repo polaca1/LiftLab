@@ -1,266 +1,275 @@
+import RealityKit
 import SwiftUI
 import UIKit
 
-struct RigFrame: View {
-    let model: PulleyModel
-    let accent: Color
+private let copper = UIColor(red: 1.00, green: 0.66, blue: 0.31, alpha: 1)
+private let cyan = UIColor(red: 0.39, green: 0.90, blue: 1.00, alpha: 1)
+
+/// One persistent scene. The timeline modifies transforms rather than rebuilding meshes.
+struct PulleyStage: UIViewRepresentable {
+    let frame: ProjectionFrame
     let reduceMotion: Bool
-    let onPull: (Double) -> Void
-    @GestureState private var translation: CGFloat = 0
-    @State private var previous: CGFloat = 0
+    let aspect: CGFloat
 
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            let rig = RigLayout(size: proxy.size, model: model)
-            ZStack(alignment: .topLeading) {
-                RadialGradient(
-                    colors: [Color(red: 0.15, green: 0.24, blue: 0.27), midnight],
-                    center: .init(x: 0.40, y: 0.42), startRadius: 8, endRadius: height
-                )
-                Canvas { context, size in
-                    drawRig(context, size: size, rig: rig)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(model.rig == .fixed ? "FIXED PULLEY" : "MOVING PULLEY")
-                        .tracking(2.4)
-                        .foregroundStyle(accent)
-                    Text(model.rig == .fixed ? "One supporting strand" : "Two supporting strands")
-                        .foregroundStyle(ivory.opacity(0.73))
-                }
-                .font(.caption.monospaced())
-                .padding(16)
-                .accessibilityHidden(true)
+    func makeCoordinator() -> SceneDirector { SceneDirector() }
 
-                if model.height < model.targetHeight {
-                    Image(systemName: "arrow.down")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(midnight)
-                        .frame(width: 40, height: 40)
-                        .background(accent, in: .circle)
-                        .position(x: rig.freeX, y: rig.gripY)
-                        .allowsHitTesting(false)
-                    Rectangle()
-                        .fill(.clear)
-                        .contentShape(Rectangle())
-                        .frame(width: max(82, width * 0.27), height: height * 0.78)
-                        .position(x: rig.freeX, y: height * 0.59)
-                        .gesture(DragGesture(minimumDistance: 3)
-                            .updating($translation) { value, state, _ in state = value.translation.height }
-                            .onChanged { value in
-                                let distance = value.translation.height - previous
-                                previous = value.translation.height
-                                onPull(Double(distance / (height * 0.50)))
-                            })
-                        .onChange(of: translation) { _, value in
-                            if value == 0 { previous = 0 }
-                        }
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
+    func makeUIView(context: Context) -> ARView {
+        context.coordinator.view
     }
 
-    private func drawRig(_ context: GraphicsContext, size: CGSize, rig: RigLayout) {
-        let w = size.width
-        let h = size.height
-        let left = rig.loadX
-        let radius = rig.radius
-        let moving = model.rig == .moving
+    func updateUIView(_ uiView: ARView, context: Context) {
+        context.coordinator.render(frame, reduceMotion: reduceMotion, aspect: Float(aspect))
+    }
+}
 
-        for index in 0..<7 {
-            let x = w * CGFloat(index) / 6
-            context.stroke(line(CGPoint(x: x, y: h * 0.17), CGPoint(x: x, y: h)),
-                           with: .color(ivory.opacity(0.045)), lineWidth: 1)
+@MainActor
+final class SceneDirector {
+    let view = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
+    private let camera = PerspectiveCamera()
+    private let fixed = PulleyRig(moving: false, tint: copper)
+    private let moving = PulleyRig(moving: true, tint: cyan)
+
+    init() {
+        view.environment.background = .color(.black)
+        let world = AnchorEntity(world: SIMD3<Float>(repeating: 0))
+        view.scene.addAnchor(world)
+        world.addChild(camera)
+        world.addChild(fixed.root)
+        world.addChild(moving.root)
+
+        let key = DirectionalLight()
+        key.light.color = UIColor(red: 1, green: 0.83, blue: 0.68, alpha: 1)
+        key.light.intensity = 5_300
+        key.look(at: [0, 0, 0], from: [-2, 4, 3], relativeTo: nil)
+        world.addChild(key)
+
+        let rim = DirectionalLight()
+        rim.light.color = UIColor(red: 0.43, green: 0.70, blue: 1, alpha: 1)
+        rim.light.intensity = 4_000
+        rim.look(at: [0, 0, 0], from: [2, 1, -3], relativeTo: nil)
+        world.addChild(rim)
+
+        let fill = DirectionalLight()
+        fill.light.intensity = 1_300
+        fill.look(at: [0, 0, 0], from: [1, -2, 4], relativeTo: nil)
+        world.addChild(fill)
+    }
+
+    func render(_ frame: ProjectionFrame, reduceMotion: Bool, aspect: Float) {
+        let shot = frame.shot
+        let pair = shot == .opening || shot == .parallel || shot == .finish
+        let focusOnMoving = shot == .moving || shot == .movingReveal
+        fixed.root.isEnabled = pair || !focusOnMoving
+        moving.root.isEnabled = pair || focusOnMoving
+
+        let motion = reduceMotion ? 0 : Float(frame.progress)
+        let height = reduceMotion ? (frame.lift >= 0.5 ? Float(1) : 0) : frame.lift
+        if fixed.root.isEnabled {
+            fixed.root.position = [pair ? -0.99 : 0, 0, 0]
+            fixed.root.scale = SIMD3(repeating: pair ? 0.79 : 1)
+            fixed.update(lift: height, highlight: shot == .fixedReveal || shot == .parallel || shot == .finish)
         }
-        let beam = CGRect(x: w * 0.10, y: rig.topY - radius - 5, width: w * 0.77, height: 8)
-        context.fill(Path(roundedRect: beam, cornerRadius: 3), with: .color(ivory.opacity(0.23)))
-
-        let floor = line(CGPoint(x: w * 0.10, y: rig.loadYAtTop), CGPoint(x: left - 34, y: rig.loadYAtTop))
-        context.stroke(floor, with: .color(accent.opacity(0.7)), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
-        context.draw(Text("1 m").font(.caption2.monospaced()).foregroundStyle(accent),
-                     at: CGPoint(x: w * 0.10, y: rig.loadYAtTop - 8), anchor: .bottomLeading)
-
-        let rope = Path { path in
-            if moving {
-                path.move(to: CGPoint(x: left - radius, y: beam.midY))
-                path.addLine(to: CGPoint(x: left - radius, y: rig.mobileY))
-                below(&path, x: left, y: rig.mobileY, radius: radius)
-            } else {
-                path.move(to: CGPoint(x: left, y: rig.loadY - 22))
-            }
-            path.addLine(to: CGPoint(x: rig.topX - radius, y: rig.topY))
-            above(&path, x: rig.topX, y: rig.topY, radius: radius)
-            path.addLine(to: CGPoint(x: rig.freeX, y: rig.gripY))
+        if moving.root.isEnabled {
+            moving.root.position = [pair ? 0.99 : 0, 0, 0]
+            moving.root.scale = SIMD3(repeating: pair ? 0.79 : 1)
+            moving.update(lift: height, highlight: shot == .movingReveal || shot == .parallel || shot == .finish)
         }
-        context.stroke(rope, with: .color(accent.opacity(0.23)), lineWidth: 9)
-        context.stroke(rope, with: .color(accent), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-        wheel(context, x: rig.topX, y: rig.topY, radius: radius, rotation: model.rope)
+
+        let yaw: Float
+        switch shot {
+        case .opening: yaw = reduceMotion ? 0 : -0.38 + motion * 0.45
+        case .load: yaw = reduceMotion ? 0 : 0.30 - motion * 0.20
+        case .fixed, .moving: yaw = reduceMotion ? 0 : 0.14 - motion * 0.15
+        case .fixedReveal, .movingReveal: yaw = reduceMotion ? 0 : -0.11 + motion * 0.18
+        case .parallel, .finish: yaw = reduceMotion ? 0 : sin(motion * .pi) * 0.14
+        }
+        let visibleWidth: Float = pair ? 3.9 : 2.85
+        let span: Float = max(3.55, visibleWidth / max(aspect, 0.35))
+        let distance: Float = span * 0.94
+        camera.look(at: [0, 0.12, 0], from: [sin(yaw) * distance, 0.48, cos(yaw) * distance], relativeTo: nil)
+    }
+}
+
+@MainActor
+private final class PulleyRig {
+    private static let unitCylinder = MeshResource.generateCylinder(height: 1, radius: 1)
+    private static let radius: Float = 0.33
+    private static let loadX: Float = -0.41
+    private static let crownY: Float = 1.21
+    private static let loadOrigin: Float = -0.98
+    private static let travel: Float = 0.78
+    private static let rimDepth: Float = 0.022
+
+    let root = Entity()
+    private let load = Entity()
+    private let upper = Entity()
+    private let lower = Entity()
+    private let grip = Entity()
+    private let moving: Bool
+    private let ropeMaterial: UnlitMaterial
+    private let highlightMaterial: UnlitMaterial
+    private var straight: [ModelEntity] = []
+    private var upperArc: [ModelEntity] = []
+    private var lowerArc: [ModelEntity] = []
+    private var highlighting: Bool?
+
+    init(moving: Bool, tint: UIColor) {
+        self.moving = moving
+        ropeMaterial = UnlitMaterial(color: tint.withAlphaComponent(1))
+        highlightMaterial = UnlitMaterial(color: moving ? UIColor(red: 0.70, green: 0.96, blue: 1, alpha: 1)
+                                                        : UIColor(red: 1, green: 0.84, blue: 0.56, alpha: 1))
+
+        let darkMetal = SimpleMaterial(color: UIColor(white: 0.19, alpha: 1), roughness: 0.32, isMetallic: false)
+        let steel = SimpleMaterial(color: UIColor(white: 0.58, alpha: 1), roughness: 0.26, isMetallic: false)
+        let enamel = SimpleMaterial(color: tint.withAlphaComponent(1), roughness: 0.41, isMetallic: false)
+        let markMaterial = UnlitMaterial(color: UIColor(white: 0.27, alpha: 1))
+
+        let beam = box([1.62, 0.075, 0.27], radius: 0.025, material: darkMetal)
+        beam.position = [0, 1.62, 0]
+        root.addChild(beam)
+        for i in 0..<6 {
+            let notch = box([0.040, 0.011, 0.012], radius: 0.003, material: markMaterial)
+            notch.position = [-0.88, Self.loadOrigin + Self.travel * Float(i) / 5, 0]
+            root.addChild(notch)
+        }
+
+        let hanger = box([0.095, 0.38, 0.11], radius: 0.019, material: darkMetal)
+        hanger.position = [topX, 1.45, -0.12]
+        root.addChild(hanger)
+
+        makeWheel(on: upper, steel: steel, dark: darkMetal, accent: enamel)
+        root.addChild(upper)
         if moving {
-            wheel(context, x: left, y: rig.mobileY, radius: radius, rotation: -model.height)
-            context.stroke(line(CGPoint(x: left, y: rig.mobileY + radius - 3),
-                                CGPoint(x: left, y: rig.loadY - 13)), with: .color(ivory.opacity(0.62)), lineWidth: 2)
+            makeWheel(on: lower, steel: steel, dark: darkMetal, accent: enamel)
+            root.addChild(lower)
         }
 
-        let lens = CGRect(x: left - 29, y: rig.loadY - 18, width: 58, height: 37)
-        let shell = Path(roundedRect: lens, cornerRadius: 10)
-        context.fill(shell, with: .color(midnight))
-        context.stroke(shell, with: .color(accent.opacity(0.85)), lineWidth: 1.5)
-        for offset in [-8.0, 0, 8.0] {
-            let glint = CGRect(x: lens.minX + 6, y: lens.midY + offset - 1, width: lens.width - 12, height: 2)
-            context.fill(Path(roundedRect: glint, cornerRadius: 1), with: .color(accent.opacity(0.47)))
+        let block = box([0.57, 0.34, 0.37], radius: 0.070, material: darkMetal)
+        load.addChild(block)
+        let inset = box([0.44, 0.23, 0.03], radius: 0.045, material: enamel)
+        inset.position = [0, 0, 0.19]
+        load.addChild(inset)
+        for i in [-1, 0, 1] {
+            let seam = box([0.024, 0.13, 0.024], radius: 0.009, material: darkMetal)
+            seam.position = [Float(i) * 0.12, 0, 0.21]
+            load.addChild(seam)
         }
-    }
-
-    private func wheel(_ context: GraphicsContext, x: CGFloat, y: CGFloat, radius: CGFloat, rotation: Double) {
-        let rim = Path(ellipseIn: CGRect(x: x - radius + 3, y: y - radius + 3,
-                                           width: (radius - 3) * 2, height: (radius - 3) * 2))
-        context.fill(rim, with: .color(midnight))
-        context.stroke(rim, with: .color(ivory.opacity(0.6)), lineWidth: 1.5)
-        for index in 0..<4 {
-            let angle = Double(index) * .pi / 2 + (reduceMotion ? 0 : rotation * 5)
-            let spoke = line(CGPoint(x: x, y: y),
-                             CGPoint(x: x + cos(angle) * (radius - 7), y: y + sin(angle) * (radius - 7)))
-            context.stroke(spoke, with: .color(ivory.opacity(0.37)), lineWidth: 2)
+        if moving {
+            let hook = box([0.077, 0.40, 0.14], radius: 0.027, material: steel)
+            hook.position = [0, 0.30, -0.04]
+            load.addChild(hook)
         }
-        context.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 3, width: 6, height: 6)), with: .color(accent))
+        root.addChild(load)
+
+        let handle = box([0.104, 0.23, 0.085], radius: 0.038, material: enamel)
+        grip.addChild(handle)
+        root.addChild(grip)
+        straight = makeRopePieces(moving ? 3 : 2)
+        upperArc = makeRopePieces(20)
+        if moving { lowerArc = makeRopePieces(20) }
     }
 
-    private func above(_ path: inout Path, x: CGFloat, y: CGFloat, radius: CGFloat) {
-        path.addCurve(to: CGPoint(x: x + radius, y: y),
-                      control1: CGPoint(x: x - radius, y: y - 1.33 * radius),
-                      control2: CGPoint(x: x + radius, y: y - 1.33 * radius))
-    }
+    private var topX: Float { Self.loadX + Self.radius * (moving ? 2 : 1) }
 
-    private func below(_ path: inout Path, x: CGFloat, y: CGFloat, radius: CGFloat) {
-        path.addCurve(to: CGPoint(x: x + radius, y: y),
-                      control1: CGPoint(x: x - radius, y: y + 1.33 * radius),
-                      control2: CGPoint(x: x + radius, y: y + 1.33 * radius))
-    }
-}
+    func update(lift: Float, highlight: Bool) {
+        let rise = lift * Self.travel
+        let rope = rise * (moving ? 2 : 1)
+        let upperCenter: SIMD3<Float> = [topX, Self.crownY, 0]
+        upper.position = upperCenter
+        upper.orientation = simd_quatf(angle: -rope / Self.radius, axis: [0, 0, 1])
+        let loadY = Self.loadOrigin + rise
+        load.position = [Self.loadX, loadY, 0]
+        grip.position = [topX + Self.radius, 0.62 - rope, 0.055]
+        arc(upperArc, around: upperCenter, above: true)
 
-private struct RigLayout {
-    let size: CGSize
-    let model: PulleyModel
-    var radius: CGFloat { min(size.width * 0.104, 35, size.height * 0.082) }
-    var loadX: CGFloat { size.width * 0.36 }
-    var topX: CGFloat { loadX + radius * (model.rig == .fixed ? 1 : 2) }
-    var freeX: CGFloat { topX + radius }
-    var topY: CGFloat { size.height * 0.33 }
-    var loadYAtTop: CGFloat { size.height * 0.68 }
-    var loadY: CGFloat { loadYAtTop + size.height * 0.20 * (1 - model.height) }
-    var mobileY: CGFloat { loadY - radius - 18 }
-    var gripY: CGFloat { size.height * (0.41 + 0.20 * model.rope) }
-}
-
-struct CoastFrame: View {
-    let lit: Bool
-    let reduceMotion: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { frame in
-            let time = reduceMotion ? 0 : frame.date.timeIntervalSinceReferenceDate
-            GeometryReader { proxy in
-                let image = UIImage(named: "Coast")
-                let cover = image.map { CoastCrop(imageSize: $0.size, viewport: proxy.size) }
-                ZStack(alignment: .topLeading) {
-                    if let image, let cover {
-                        Image(uiImage: image)
-                            .resizable()
-                            .frame(width: cover.size.width, height: cover.size.height)
-                            .offset(x: cover.origin.x, y: cover.origin.y)
-                    } else {
-                        RadialGradient(colors: [Color(red: 0.22, green: 0.42, blue: 0.49), midnight],
-                                       center: .init(x: 0.63, y: 0.24), startRadius: 0, endRadius: 280)
-                    }
-                    Canvas { context, size in
-                        drawCoast(context, size: size, time: time, paintedLamp: cover?.lamp)
-                    }
-                    LinearGradient(colors: [.clear, midnight.opacity(0.37)], startPoint: .center, endPoint: .bottom)
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .clipped()
+        let z: Float = 0.055
+        let radius = Self.radius
+        segment(straight[0], from: [topX + radius, Self.crownY, z], to: grip.position)
+        if moving {
+            let lowerCenter: SIMD3<Float> = [Self.loadX, loadY + 0.53, 0]
+            lower.position = lowerCenter
+            lower.orientation = simd_quatf(angle: -rise / radius, axis: [0, 0, 1])
+            arc(lowerArc, around: lowerCenter, above: false)
+            segment(straight[1], from: [Self.loadX - radius, 1.60, z],
+                    to: [Self.loadX - radius, lowerCenter.y, z])
+            segment(straight[2], from: [Self.loadX + radius, lowerCenter.y, z],
+                    to: [topX - radius, Self.crownY, z])
+        } else {
+            segment(straight[1], from: [Self.loadX, loadY + 0.17, z],
+                    to: [topX - radius, Self.crownY, z])
+        }
+        if highlighting != highlight {
+            highlighting = highlight
+            for strand in straight.dropFirst() {
+                strand.model?.materials = [highlight ? highlightMaterial : ropeMaterial]
             }
         }
     }
 
-    private func drawCoast(_ context: GraphicsContext, size: CGSize, time: Double, paintedLamp: CGPoint?) {
-        let w = size.width
-        let h = size.height
-        let lamp = paintedLamp ?? CGPoint(x: w * 0.66, y: h * 0.31)
-        if paintedLamp == nil {
-            let shore = Path { p in
-                p.move(to: CGPoint(x: w * 0.31, y: h * 0.68))
-                p.addLines([CGPoint(x: w * 0.54, y: h * 0.56), CGPoint(x: w * 0.72, y: h * 0.52),
-                            CGPoint(x: w, y: h * 0.57), CGPoint(x: w, y: h * 0.74),
-                            CGPoint(x: w * 0.31, y: h * 0.68)])
-                p.closeSubpath()
-            }
-            context.fill(shore, with: .color(midnight))
-            let tower = Path { p in
-                p.addLines([CGPoint(x: lamp.x - w * 0.024, y: lamp.y),
-                            CGPoint(x: lamp.x + w * 0.024, y: lamp.y),
-                            CGPoint(x: lamp.x + w * 0.041, y: h * 0.58),
-                            CGPoint(x: lamp.x - w * 0.041, y: h * 0.58)])
-                p.closeSubpath()
-            }
-            context.fill(tower, with: .linearGradient(.init(colors: [ivory.opacity(0.80), midnight]),
-                                                       startPoint: CGPoint(x: lamp.x - 12, y: lamp.y),
-                                                       endPoint: CGPoint(x: lamp.x + 30, y: lamp.y)))
+    private func makeWheel(on wheel: Entity, steel: SimpleMaterial, dark: SimpleMaterial, accent: SimpleMaterial) {
+        let drum = cylinder(radius: Self.radius - 0.031, length: 0.165, material: dark)
+        drum.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+        wheel.addChild(drum)
+        for depth in [-0.098, 0.135] as [Float] {
+            let rim = cylinder(radius: Self.radius + 0.014, length: Self.rimDepth, material: steel)
+            rim.orientation = drum.orientation
+            rim.position.z = depth
+            wheel.addChild(rim)
         }
+        let plate = cylinder(radius: Self.radius - 0.030, length: 0.025, material: dark)
+        plate.orientation = drum.orientation
+        plate.position.z = 0.151
+        wheel.addChild(plate)
 
-        for index in 0..<16 {
-            let y = h * (0.68 + Double(index) * 0.021)
-            let x = w * Double((index * 37) % 97) / 100
-            let swell = sin(time * 0.7 + Double(index) * 1.7)
-            let wave = Path { p in
-                p.move(to: CGPoint(x: x - 42, y: y))
-                p.addQuadCurve(to: CGPoint(x: x + 44, y: y),
-                               control: CGPoint(x: x + swell * 8, y: y - 4))
-            }
-            context.stroke(wave, with: .color(seafoam.opacity(0.10 + swell * 0.035)), lineWidth: 1)
+        for i in 0..<5 {
+            let angle = Float(i) * 2 * .pi / 5
+            let detail = box([0.18, 0.042, 0.026], radius: 0.017, material: steel)
+            detail.position = [0.16 * cos(angle), 0.16 * sin(angle), 0.177]
+            detail.orientation = simd_quatf(angle: angle, axis: [0, 0, 1])
+            wheel.addChild(detail)
         }
+        let hub = cylinder(radius: 0.083, length: 0.092, material: accent)
+        hub.orientation = drum.orientation
+        hub.position.z = 0.195
+        wheel.addChild(hub)
+    }
 
-        if lit {
-            let angle = sin(time * 0.38) * h * 0.14
-            let beam = Path { p in
-                p.move(to: lamp)
-                p.addLine(to: CGPoint(x: -10, y: lamp.y + angle - h * 0.22))
-                p.addLine(to: CGPoint(x: -10, y: lamp.y + angle + h * 0.18))
-                p.closeSubpath()
-            }
-            context.fill(beam, with: .linearGradient(.init(colors: [amber.opacity(0.8), amber.opacity(0.03)]),
-                                                      startPoint: lamp, endPoint: CGPoint(x: 0, y: lamp.y)))
-            let halo = Path(ellipseIn: CGRect(x: lamp.x - 27, y: lamp.y - 27, width: 54, height: 54))
-            context.fill(halo, with: .radialGradient(.init(colors: [ivory, amber.opacity(0)]),
-                                                     center: lamp, startRadius: 2, endRadius: 27))
+    private func makeRopePieces(_ count: Int) -> [ModelEntity] {
+        (0..<count).map { _ in
+            let piece = ModelEntity(mesh: Self.unitCylinder, materials: [ropeMaterial])
+            root.addChild(piece)
+            return piece
         }
     }
-}
 
-/// Keep the animated beam attached to the lantern as the image crops.
-private struct CoastCrop {
-    let size: CGSize
-    let origin: CGPoint
-    let lamp: CGPoint
-
-    init(imageSize: CGSize, viewport: CGSize) {
-        let scale = max(viewport.width / imageSize.width, viewport.height / imageSize.height)
-        let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        self.size = size
-        let source = CGPoint(x: size.width * 0.668, y: size.height * 0.342)
-        let x = (viewport.width - size.width) / 2
-        let y = min(0, max(viewport.height - size.height, viewport.height * 0.34 - source.y))
-        origin = CGPoint(x: x, y: y)
-        lamp = CGPoint(x: x + source.x, y: y + source.y)
+    private func arc(_ pieces: [ModelEntity], around center: SIMD3<Float>, above: Bool) {
+        for (index, piece) in pieces.enumerated() {
+            let a = Float(index) * .pi / Float(pieces.count)
+            let b = Float(index + 1) * .pi / Float(pieces.count)
+            let direction: Float = above ? 1 : -1
+            let start: SIMD3<Float> = [center.x + Self.radius * cos(a), center.y + direction * Self.radius * sin(a), 0.055]
+            let end: SIMD3<Float> = [center.x + Self.radius * cos(b), center.y + direction * Self.radius * sin(b), 0.055]
+            segment(piece, from: start, to: end)
+        }
     }
-}
 
-private func line(_ start: CGPoint, _ end: CGPoint) -> Path {
-    Path { path in
-        path.move(to: start)
-        path.addLine(to: end)
+    private func segment(_ model: ModelEntity, from a: SIMD3<Float>, to b: SIMD3<Float>) {
+        let vector = b - a
+        let length = simd_length(vector)
+        model.position = (a + b) / 2
+        model.scale = [0.014, max(length, 0.0001) + 0.006, 0.014]
+        if length > 0.0001 {
+            model.orientation = simd_quatf(from: [0, 1, 0], to: vector / length)
+        }
+    }
+
+    private func cylinder(radius: Float, length: Float, material: any Material) -> ModelEntity {
+        let model = ModelEntity(mesh: Self.unitCylinder, materials: [material])
+        model.scale = [radius, length, radius]
+        return model
+    }
+
+    private func box(_ size: SIMD3<Float>, radius: Float, material: any Material) -> ModelEntity {
+        ModelEntity(mesh: .generateBox(size: size, cornerRadius: radius), materials: [material])
     }
 }

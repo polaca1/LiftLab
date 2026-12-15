@@ -1,6 +1,6 @@
 # LiftLab · compilación y prueba
 
-La beta 0.2 usa Xcode 27 y requiere iOS 27 o posterior. El recorrido y los recursos se incluyen en el proyecto y funcionan sin internet.
+La beta 0.3 usa Xcode 27 y requiere iOS 27 o posterior. El recorrido y los recursos se incluyen en el proyecto y funcionan sin internet.
 
 1. Abre `LiftLab.xcodeproj` en un Mac con Xcode 27 o posterior.
 2. En **Signing & Capabilities**, elige tu equipo y un identificador de app único.
@@ -9,11 +9,13 @@ La beta 0.2 usa Xcode 27 y requiere iOS 27 o posterior. El recorrido y los recur
 Para ejecutar las comprobaciones del modelo:
 
 ```sh
-swiftc LiftLab/Physics.swift Checks/main.swift -o /tmp/liftlab-physics
+swiftc LiftLab/Physics.swift LiftLab/Presentation.swift Checks/main.swift -o /tmp/liftlab-physics
 /tmp/liftlab-physics
 ```
 
-En un iPhone real, comprueba los dos arrastres, el botón de alternativa, el foco de VoiceOver al cambiar de escena, tamaños grandes de texto, Reducir movimiento, silencio, vibración y vuelta desde segundo plano. La intensidad de Core Haptics requiere un teléfono compatible.
+En un iPhone real, reproduce los tres minutos y comprueba el encuadre de ambos mecanismos, la sincronización en los cortes, el silencio, la pausa al pasar a segundo plano, el salto en el deslizador, la vibración, VoiceOver y Reducir movimiento. La pista se puede regenerar con Python, NumPy y FFmpeg mediante `python Tools/score.py`.
+
+La beta pública incluye español e inglés. La compilación con la condición de Swift `SSC_ENGLISH_ONLY` selecciona solo la interfaz inglesa y quita el selector. Revisa antes de enviar que todo el contenido de la entrega cumple las [bases del concurso](https://developer.apple.com/swift-student-challenge/policy/).
 
 ## GitHub Actions
 

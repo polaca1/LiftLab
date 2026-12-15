@@ -23,11 +23,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - name: Check pulley physics
+      - name: Check pulley physics and 180-second storyboard
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version | grep -Eq "^27(\.|$)"
-          swiftc LiftLab/Physics.swift Checks/main.swift -o "$RUNNER_TEMP/liftlab-physics"
+          swiftc LiftLab/Physics.swift LiftLab/Presentation.swift Checks/main.swift -o "$RUNNER_TEMP/liftlab-physics"
           "$RUNNER_TEMP/liftlab-physics"
 
       - name: Compile and package unsigned device build
@@ -40,6 +40,7 @@ jobs:
           app="$RUNNER_TEMP/build/Build/Products/Release-iphoneos/LiftLab.app"
           xcrun lipo "$app/LiftLab" -verify_arch arm64
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
+          test -s "$app/LiftLabScore.m4a"
           ditto "$app" "$RUNNER_TEMP/package/Payload/LiftLab.app"
           (cd "$RUNNER_TEMP/package" && zip -q -r "$GITHUB_WORKSPACE/dist/LiftLab-unsigned.ipa" Payload)
 

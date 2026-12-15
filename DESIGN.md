@@ -1,19 +1,21 @@
-# Design research · Light the coast
+# Diseño de El peso de levantar
 
-I reviewed Apple’s published descriptions and screenshots of Distinguished Winners from 2024–2026. Those profiles show how the apps work and what their authors valued. They are case studies rather than a complete record of judging.
+LiftLab tiene una idea que sí merece una presentación propia: con dos máquinas casi iguales puedes mostrar una diferencia física que suele explicarse con fórmulas. La prueba de diseño es que, después de verlas juntas, alguien pueda explicar por qué la segunda necesita más cuerda. Si solo recuerda el giro de la cámara, la pieza no le ha enseñado lo suficiente.
 
-| Reference | What the app did | What LiftLab applies |
+| Tiempo | Plano | Lo que se ve |
 | --- | --- | --- |
-| Yume’s Spellbook, 2025 | Taught an abstract topic through a wizard’s specific task and a coherent visual world. | Players see a dark lighthouse and a lens with a destination. The need to lift the lens gives the mechanism a purpose from the first shot. |
-| Steady Hands, 2026 | Kept the interface calm, then placed drawings in a personal 3D museum so the experience ended in something the user made. | A quiet opening, a consistent accent for each rope and a final return to the coast. Lighting the lantern is the payoff for the two lifts. |
-| Pitch Coach, 2026 | Gave feedback while users spoke, when they could connect it to what they had just done. | On every pull, wheel rotation and lens travel show cause and effect. Short rope pulses support what is already visible. |
-| LeViola, 2026 | Used native hand tracking to expose an existing physical action in an accessible form. | A downward drag mirrors pulling a real rope. In the moving setup the wheel visibly travels with the lens and the two supporting strands remain in view. |
-| Asuo, 2026 | Built VoiceOver and optional audio into the interaction itself. | The same lift is available by drag, a visible button or a VoiceOver adjustment. Mechanical changes are visible with sound and haptics disabled. |
-| ColortheGoalDaruma, 2026 | Built the experience around a few meaningful gestures, grounded in an existing ritual. | A small number of actions carries the story. The captions describe what the user is seeing or can do next. |
-| CryptOh, 2024 | Focused on one practical takeaway. | The final panel compares the same lift side by side and leaves one principle: a pulley trades force for rope. |
+| 0:00–0:33 | Apertura y escala | Aparecen las dos poleas sobre negro. La cámara se acerca a la carga y a la marca de altura. |
+| 0:33–1:18 | Polea fija | La rueda gira en su soporte. El tramo libre baja la misma distancia que sube la carga. |
+| 1:18–2:09 | Polea móvil | La rueda inferior sube junto a la carga. Se iluminan los dos tramos que comparten su peso. |
+| 2:09–3:00 | Comparación y cierre | Las cargas suben juntas en ámbar y azul. Las cifras acompañan la imagen y la música termina sobre el principio físico. |
 
-Sources: [Distinguished Winners gallery](https://developer.apple.com/swift-student-challenge/distinguished-winners/) and [Apple’s 2026 winner profiles](https://www.apple.com/newsroom/2026/05/ai-meets-accessibility-in-this-years-swift-student-challenge/).
+Las dos maquetas son geometría de RealityKit y se pueden encuadrar desde distintos ángulos. La cámara, la cuerda, los cortes, los rótulos y la pista se basan en la misma línea temporal. El modelo ideal usa una carga de 10 kg y una elevación de 1 m. La polea fija requiere 98,1 N y 1 m de cuerda. La móvil requiere 49,05 N y 2 m. El trabajo ideal en ambos casos es 98,1 J.
 
-The model assumes a 10 kg lens, a 1 m rise and ideal pulleys. A fixed pulley needs approximately 98 N and 1 m of rope. A moving pulley with two supporting strands needs approximately 49 N and 2 m of rope. Both take about 98 J. Haptic intensity represents the change in tension as an artistic cue.
+### Referencias de interfaz y de concurso
 
-The coastal background was generated with OpenAI’s image tool. The rig, water overlays and lantern beam are drawn in SwiftUI. The app uses locally synthesized sound. Codex assisted with research, design iteration, implementation and GitHub Actions. Apple’s [2027 policy](https://developer.apple.com/swift-student-challenge/policy/) requires disclosure of AI use and significant individual contribution and technical understanding. The beta and its IPA are development artifacts. A submission uses the Xcode project in a ZIP, with the entrant’s own work and written responses.
+- **SwiftUI Pro**, de Paul Hudson, para dar espacio a textos en ambos idiomas, usar fuentes del sistema y reservar áreas táctiles de 44 puntos. [Skill y referencias](https://github.com/twostraws/SwiftUI-Agent-Skill/tree/main/swiftui-pro)
+- **SwiftUI Expert**, de Antoine van der Lee, para aislar las actualizaciones continuas al escenario y al transporte, y obtener los cambios de rótulo de la escena actual. [Skill y referencias](https://github.com/AvdLee/swiftui-agent-skill/tree/main/skills/swiftui-expert-skill)
+- **Apple HIG**, para que el movimiento describa el mecanismo y para respetar Reducir movimiento. En ese modo la cámara permanece frontal y se muestran dos estados estáticos de cada elevación. [Motion](https://developer.apple.com/design/human-interface-guidelines/motion) · [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)
+- **Distinguished Winners**. *Yume’s Spellbook* explica un concepto abstracto con una experiencia concreta. *Steady Hands* reduce el ruido visual y adapta la interfaz al público. *Pitch Coach* ofrece respuesta cuando es posible conectar la causa con el efecto. *Asuo* incorpora una vía accesible al diseñar la interacción. En LiftLab las decisiones correspondientes son una sola demostración física, el negro como fondo, la comparación en el mismo encuadre y controles con VoiceOver y rótulos visibles. [Galería](https://developer.apple.com/swift-student-challenge/distinguished-winners/) · [Perfiles de 2026](https://www.apple.com/newsroom/2026/05/ai-meets-accessibility-in-this-years-swift-student-challenge/)
+
+La música es instrumental y se genera desde `Tools/score.py` sin muestras ni servicios externos. La beta se presenta en español a petición del autor y ofrece una opción en inglés. Apple exige contenido en inglés en la entrega oficial y pide declarar el uso de IA y demostrar contribuciones individuales significativas. Codex asistió en la investigación, diseño, programación y síntesis de música de esta beta. [Condiciones 2027](https://developer.apple.com/swift-student-challenge/policy/)

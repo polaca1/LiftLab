@@ -17,3 +17,16 @@ for rig in PulleyModel.Rig.allCases {
 close(PulleyModel(rig: .fixed).force, 98.1)
 close(PulleyModel(rig: .moving).force, 49.05)
 print("Physics checks passed")
+
+precondition(Shot.cuts.count == Shot.allCases.count + 1)
+close(Shot.duration, 180)
+for (shot, next) in zip(Shot.allCases, Shot.cuts.dropFirst()) {
+    precondition(Shot.at(shot.start) == shot)
+    precondition(Shot.at(next - 0.001) == shot)
+}
+for (start, end) in [(36.0, 57.0), (82.0, 105.0), (132.0, 155.0)] {
+    close(Double(ProjectionFrame(second: start).lift), 0)
+    close(Double(ProjectionFrame(second: (start + end) / 2).lift), 0.5)
+    close(Double(ProjectionFrame(second: end).lift), 1)
+}
+print("180-second storyboard and lift cues passed")

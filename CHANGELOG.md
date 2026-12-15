@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.3.0 · El peso de levantar
+
+- Presentación automática de 3:00 en español, con opción en inglés.
+- Puesta en escena negra con poleas, cuerda, carga y cámara en 3D con RealityKit.
+- Banda sonora original, vibración suave y rótulos sincronizados.
+- Comparación simultánea de las dos elevaciones, sin preguntas ni gestos obligatorios.
+- Pausa, repetición, control de tiempo y modo con movimiento reducido.
+
 ## 0.2.0 · Light the coast
 
 - Recorrido ilustrado dentro de un faro: sube la lente con dos poleas y enciende la luz.

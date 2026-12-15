@@ -1,19 +1,18 @@
-# LiftLab · Light the coast
+# LiftLab · El peso de levantar
 
-An atmospheric, hands-on story for iPhone. A lighthouse needs its lens before a boat reaches the rocks. Enter the tower, raise the lens with two different pulley arrangements, and light the lantern.
+Una presentación de tres minutos para iPhone. Sobre fondo negro, dos poleas en 3D elevan la misma carga. La cámara sigue la cuerda y una banda sonora original acompaña los cambios de escena. Al final se ven las dos elevaciones juntas: una usa más fuerza, la otra más cuerda.
 
-The rope moves under your finger. The lens, wheel and sound respond together. The second lift shows why a moving pulley takes less force and more rope for the same rise. The story is in English and runs offline. A button can pull the rope, VoiceOver can adjust it, and Reduce Motion stops the decorative motion and scene transitions.
+**Pulsa Ver presentación.** La pieza avanza automáticamente y se puede pausar, repetir o recorrer con el deslizador. La beta se abre en español. En Opciones puedes cambiar a inglés o apagar la música y la vibración. Funciona sin internet y respeta Reducir movimiento.
 
-## Beta downloads
+Requiere **iOS 27**. El IPA público requiere firma antes de instalarse.
 
-- [GitHub Releases](https://github.com/polaca1/LiftLab/releases)
-- [Changelog](CHANGELOG.md)
-- [Builds](https://github.com/polaca1/LiftLab/actions/workflows/iphone.yml)
+- [Descargas y notas de versión](https://github.com/polaca1/LiftLab/releases)
+- [Historial de cambios](CHANGELOG.md)
+- [Compilaciones](https://github.com/polaca1/LiftLab/actions/workflows/iphone.yml)
+- [Diseño y referencias](DESIGN.md)
 
-Beta 0.2 requires **iOS 27 or later**. The public IPA is compiled for iPhone and requires signing before installation.
+## Abrir en Xcode
 
-## Open in Xcode
+Abre `LiftLab.xcodeproj` con Xcode 27 o posterior. Para instalarlo desde Xcode, elige tu equipo en **Signing & Capabilities** y un identificador de app único. Selecciona tu iPhone y pulsa **Run**.
 
-Open `LiftLab.xcodeproj` with Xcode 27 or later. To install on a device, select your team and a unique bundle identifier under **Signing & Capabilities**. Select your iPhone and press **Run**.
-
-[Design research](DESIGN.md) covers the Swift Student Challenge references, art and physical model. [Build and signing guide](LEEME.md) covers GitHub Actions and the iPhone test pass.
+Consulta la [guía de compilación y prueba](LEEME.md) para verificar la partitura y preparar una compilación en inglés para revisar las reglas del concurso.
