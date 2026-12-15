@@ -19,13 +19,14 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - name: Check pulley physics
         run: |
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version | grep -Eq "^27(\.|$)"
           swiftc LiftLab/Physics.swift Checks/main.swift -o "$RUNNER_TEMP/liftlab-physics"
           "$RUNNER_TEMP/liftlab-physics"
 
@@ -160,7 +161,7 @@ jobs:
           PYTHON
           )
           {
-            echo 'Beta para iPhone con iOS 17 o posterior, compilada en GitHub Actions.'
+            echo 'Beta para iPhone con iOS 27 o posterior, compilada en GitHub Actions.'
             echo
             echo 'El IPA requiere firma antes de instalarse. El archivo SHA256SUMS.txt permite verificar la descarga.'
             echo

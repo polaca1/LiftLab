@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.2.0 · Light the coast
+
+- Recorrido ilustrado dentro de un faro: sube la lente con dos poleas y enciende la luz.
+- Montaje por escenas, haces de luz y mecanismos que se animan con el arrastre.
+- La comparación aparece al final de las dos elevaciones. Se elimina el cuestionario.
+- Sonido y vibración ligados al recorrido de la cuerda, controles alternativos y soporte de Reducir movimiento.
+- Xcode 27 e iOS 27; build verificable en GitHub Actions.
+
 ## 0.1.0 · Beta inicial para iPhone
 
 - Experimento táctil con poleas fija y móvil, una carga de 10 kg y lecturas de fuerza, cuerda y altura.

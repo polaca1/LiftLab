@@ -18,13 +18,13 @@ final class SensoryEngine {
             try haptics?.start()
         } catch { haptics = nil }
     }
-    func pulse(success: Bool = false) {
+    func pulse(success: Bool = false, strength: Float = 0.35) {
         guard success || Date().timeIntervalSince(lastPulse) > 0.085 else { return }
         lastPulse = Date()
         if enabled {
             if let haptics {
                 let event = CHHapticEvent(eventType: .hapticTransient, parameters: [
-                    .init(parameterID: .hapticIntensity, value: success ? 0.8 : 0.35),
+                    .init(parameterID: .hapticIntensity, value: success ? 0.8 : strength),
                     .init(parameterID: .hapticSharpness, value: success ? 0.65 : 0.2)
                 ], relativeTime: 0)
                 do {

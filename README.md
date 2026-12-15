@@ -1,28 +1,19 @@
-# LiftLab para iPhone
+# LiftLab · Light the coast
 
-LiftLab es un laboratorio interactivo de poleas. Arrastra la cuerda para levantar una carga de 10 kg, alterna entre una polea fija y una móvil y observa cómo cambian la fuerza y la distancia recorrida. Con una polea móvil ideal, aplicas la mitad de la fuerza y tiras del doble de cuerda para alcanzar la misma altura.
+An atmospheric, hands-on story for iPhone. A lighthouse needs its lens before a boat reaches the rocks. Enter the tower, raise the lens with two different pulley arrangements, and light the lantern.
 
-La beta requiere iOS 17 o posterior. La experiencia está en inglés y funciona sin conexión. El arrastre responde con vibraciones y sonido en los iPhone compatibles. Puedes ajustar el volumen y la háptica, usar un botón para levantar la carga y activar VoiceOver o Reducir movimiento desde iOS.
+The rope moves under your finger. The lens, wheel and sound respond together. The second lift shows why a moving pulley takes less force and more rope for the same rise. The story is in English and runs offline. A button can pull the rope, VoiceOver can adjust it, and Reduce Motion stops the decorative motion and scene transitions.
 
-## Versiones
+## Beta downloads
 
-- [Descargas y notas de versión](https://github.com/polaca1/LiftLab/releases)
-- [Historial de cambios](CHANGELOG.md)
-- [Compilaciones de GitHub Actions](https://github.com/polaca1/LiftLab/actions/workflows/iphone.yml)
+- [GitHub Releases](https://github.com/polaca1/LiftLab/releases)
+- [Changelog](CHANGELOG.md)
+- [Builds](https://github.com/polaca1/LiftLab/actions/workflows/iphone.yml)
 
-`LiftLab-unsigned.ipa` es la compilación para iPhone que produce Actions sin firma de Apple. Para instalarla directamente hace falta una compilación firmada y un perfil que autorice el dispositivo. Si tienes un Mac, también puedes instalar la app desde Xcode siguiendo los pasos de abajo.
+Beta 0.2 requires **iOS 27 or later**. The public IPA is compiled for iPhone and requires signing before installation.
 
-## Ejecutar desde Xcode
+## Open in Xcode
 
-1. Abre `LiftLab.xcodeproj` con Xcode 16 o posterior.
-2. En **Signing & Capabilities**, elige tu equipo y un identificador de app único.
-3. Selecciona tu iPhone como destino, activa el modo de desarrollador si iOS lo pide y pulsa **Run**.
+Open `LiftLab.xcodeproj` with Xcode 27 or later. To install on a device, select your team and a unique bundle identifier under **Signing & Capabilities**. Select your iPhone and press **Run**.
 
-Para ejecutar las comprobaciones del modelo de poleas desde la raíz del proyecto:
-
-```sh
-swiftc LiftLab/Physics.swift Checks/main.swift -o /tmp/liftlab-physics
-/tmp/liftlab-physics
-```
-
-La [guía de pruebas y firma Ad Hoc](LEEME.md) recoge los pasos para exportar una compilación firmada desde GitHub Actions.
+[Design research](DESIGN.md) covers the Swift Student Challenge references, art and physical model. [Build and signing guide](LEEME.md) covers GitHub Actions and the iPhone test pass.
