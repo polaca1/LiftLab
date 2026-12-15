@@ -60,8 +60,22 @@ private struct ProjectionView: View {
         .foregroundStyle(.white)
         .statusBarHidden()
         .onAppear {
-            configureSound()
-            if scenePhase == .active { playback.resume() }
+            playback.configure(music: false, effects: false, haptics: false)
+            switch UserDefaults.standard.integer(forKey: "liftreview") {
+            case 1:
+                playback.begin(side: .fixed)
+                playback.pull(0.5, interval: 0.4)
+                playback.release()
+            case 2:
+                playback.step(1)
+                playback.advance(reduceMotion: true)
+                playback.step(2)
+                playback.advance(reduceMotion: true)
+                playback.begin(side: .fixed)
+                playback.pull(1.5, interval: 0.4)
+                playback.release()
+            default: break
+            }
         }
         .onReceive(ticks) { _ in playback.tick(reduceMotion: reduceMotion) }
         .onChange(of: scenePhase) { _, phase in

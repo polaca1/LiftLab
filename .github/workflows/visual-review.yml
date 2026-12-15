@@ -1,0 +1,43 @@
+name: LiftLab simulator visual review
+on:
+  push:
+    branches: [review/liftlab-direct]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build simulator app
+        run: |
+          xcodebuild -project LiftLab.xcodeproj -scheme LiftLab -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim-build" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build
+      - name: Boot iPhone simulator
+        id: phone
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json, sys; data=json.load(sys.stdin)["devices"]; print(next(d["udid"] for r in reversed(sorted(data)) if "iOS-27-" in r for d in data[r] if d["name"].startswith("iPhone") and "Duo" not in d["name"]))')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid"
+      - name: Capture the opening and both mechanisms
+        env:
+          UDID: ${{ steps.phone.outputs.udid }}
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/LiftLab.app"
+          mkdir -p shots
+          for second in 0 1 2; do
+            xcrun simctl launch --terminate-running-process "$UDID" com.liftlab.beta -liftreview "$second"
+            sleep 7
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/raw-$second.png"
+            sips -Z 600 -s format jpeg -s formatOptions 67 "$RUNNER_TEMP/raw-$second.png" --out "shots/$second.jpg"
+            printf 'LIFTSHOT-%s-BEGIN\n' "$second"
+            base64 -i "shots/$second.jpg" | fold -w 1024
+            printf '\nLIFTSHOT-%s-END\n' "$second"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-review
+          path: shots/
