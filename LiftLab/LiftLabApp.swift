@@ -22,6 +22,7 @@ private struct ProjectionView: View {
     @State private var playback = Playback()
     @State private var showingOptions = false
     @State private var resumeAfterOptions = false
+    @State private var hapticCue = 0
 
     private let ticks = Timer.publish(every: 1.0 / 30, on: .main, in: .common).autoconnect()
     private var language: Language {
@@ -69,11 +70,14 @@ private struct ProjectionView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { playback.pause() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { event in
-            if event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
-                playback.pause()
-            }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)) { _ in
+            playback.pause()
         }
+        .onChange(of: playback.currentShot) { old, new in
+            guard haptics, playback.running, new.rawValue == old.rawValue + 1 else { return }
+            if new == .fixedReveal || new == .movingReveal || new == .finish { hapticCue += 1 }
+        }
+        .sensoryFeedback(.selection, trigger: hapticCue)
         .onChange(of: muted) { _, value in playback.mute(value) }
         .onChange(of: showingOptions) { _, shown in
             if !shown && resumeAfterOptions {
@@ -102,16 +106,7 @@ private struct ProjectionView: View {
     }
 
     private var stage: some View {
-        GeometryReader { size in
-            let aspect = size.size.width / max(size.size.height, 1)
-            PulleyStage(frame: ProjectionFrame(second: playback.position), reduceMotion: reduceMotion, aspect: aspect)
-                .accessibilityHidden(true)
-        }
-        .clipped()
-        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.55), trigger: playback.currentShot) { old, new in
-            haptics && playback.running && new.rawValue == old.rawValue + 1
-                && (new == .fixedReveal || new == .movingReveal || new == .finish)
-        }
+        StagePanel(playback: playback, reduceMotion: reduceMotion)
     }
 
     private var words: some View {
@@ -140,6 +135,24 @@ private struct ProjectionView: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+private struct StagePanel: View {
+    let playback: Playback
+    let reduceMotion: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size: CGSize = proxy.size
+            let aspect: CGFloat = size.width / max(size.height, 1)
+            let frame = ProjectionFrame(second: playback.position)
+            let shade = reduceMotion ? 0 : frame.cutShade
+            PulleyStage(frame: frame, reduceMotion: reduceMotion, aspect: aspect)
+                .overlay { Color.black.opacity(shade).allowsHitTesting(false) }
+        }
+        .clipped()
+        .accessibilityHidden(true)
     }
 }
 

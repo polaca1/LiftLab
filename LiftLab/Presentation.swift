@@ -69,6 +69,13 @@ struct ProjectionFrame {
     let second: Double
     var shot: Shot { Shot.at(second) }
     var progress: Double { (second - shot.start) / (shot.end - shot.start) }
+    var cutShade: Double {
+        let start = min((second - shot.start) / 0.62, 1)
+        let end = min((shot.end - second) / 0.38, 1)
+        let visible = min(shot == .opening ? 1 : start, shot == .finish ? 1 : end)
+        return (1 - max(visible, 0)) * 0.88
+    }
+
     var lift: Float {
         switch shot {
         case .opening, .load: 0
