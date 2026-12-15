@@ -18,15 +18,27 @@ close(PulleyModel(rig: .fixed).force, 98.1)
 close(PulleyModel(rig: .moving).force, 49.05)
 print("Physics checks passed")
 
-precondition(Shot.cuts.count == Shot.allCases.count + 1)
-close(Shot.duration, 180)
-for (shot, next) in zip(Shot.allCases, Shot.cuts.dropFirst()) {
-    precondition(Shot.at(shot.start) == shot)
-    precondition(Shot.at(next - 0.001) == shot)
+var pair = LiftRun(shot: .parallel)
+close(pair.pull(1), 1)
+close(pair.fixed.height, 1)
+close(pair.moving.height, 0.5)
+precondition(!pair.complete)
+close(pair.pull(0.5), 0.5)
+close(pair.pull(-0.25), -0.25)
+close(pair.fixed.height, 1)
+close(pair.moving.height, 0.625)
+close(pair.pull(12), 0.75)
+precondition(pair.complete)
+close(pair.fixed.height, 1)
+close(pair.moving.height, 1)
+close(pair.pull(0.5), 0)
+close(pair.fixed.work, pair.moving.work)
+
+for shot in [Shot.fixed, .moving] {
+    var run = LiftRun(shot: shot)
+    close(run.pull(-0.25), 0)
+    close(run.pull(.nan), 0)
+    close(run.pull(run.target), run.target)
+    precondition(run.complete)
 }
-for (start, end) in [(36.0, 57.0), (82.0, 105.0), (132.0, 155.0)] {
-    close(Double(ProjectionFrame(second: start).lift), 0)
-    close(Double(ProjectionFrame(second: (start + end) / 2).lift), 0.5)
-    close(Double(ProjectionFrame(second: end).lift), 1)
-}
-print("180-second storyboard and lift cues passed")
+print("Shared rope, rewind, end stops and equal work passed")

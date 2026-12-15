@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.4.0 · Tira de la cuerda
+
+- Control directo del recorrido con arrastre, alternativa de pasos y ajuste con VoiceOver.
+- Roce de cuerda que sigue la velocidad, golpes al llegar al tope, háptica por recorrido y música que baja durante el tirón.
+- Comparación con el mismo gesto: tras 1 m de cuerda, la fija ha llegado y la móvil va por la mitad.
+- Texto en español más breve, encuadre fijo durante el gesto y avance controlado por la persona.
+
 ## 0.3.1 · Giro de la polea móvil
 
 - El giro de la rueda inferior sigue el tramo anclado, que queda quieto en el punto de contacto mientras sube la carga.

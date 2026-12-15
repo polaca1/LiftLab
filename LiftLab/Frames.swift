@@ -58,31 +58,23 @@ final class SceneDirector {
     func render(_ frame: ProjectionFrame, reduceMotion: Bool, aspect: Float) {
         let shot = frame.shot
         let pair = shot == .opening || shot == .parallel || shot == .finish
-        let focusOnMoving = shot == .moving || shot == .movingReveal
+        let focusOnMoving = shot == .moving
         fixed.root.isEnabled = pair || !focusOnMoving
         moving.root.isEnabled = pair || focusOnMoving
 
-        let motion = reduceMotion ? 0 : Float(frame.progress)
-        let height = reduceMotion ? (frame.lift >= 0.5 ? Float(1) : 0) : frame.lift
         if fixed.root.isEnabled {
             fixed.root.position = [pair ? -0.99 : 0, 0, 0]
             fixed.root.scale = SIMD3(repeating: pair ? 0.79 : 1)
-            fixed.update(lift: height, highlight: shot == .fixedReveal || shot == .parallel || shot == .finish)
+            fixed.update(lift: frame.fixedHeight, highlight: frame.contact > 0 || frame.fixedHeight == 1)
         }
         if moving.root.isEnabled {
             moving.root.position = [pair ? 0.99 : 0, 0, 0]
             moving.root.scale = SIMD3(repeating: pair ? 0.79 : 1)
-            moving.update(lift: height, highlight: shot == .movingReveal || shot == .parallel || shot == .finish)
+            moving.update(lift: frame.movingHeight, highlight: frame.contact > 0 || frame.movingHeight == 1)
         }
 
-        let yaw: Float
-        switch shot {
-        case .opening: yaw = reduceMotion ? 0 : -0.38 + motion * 0.45
-        case .load: yaw = reduceMotion ? 0 : 0.30 - motion * 0.20
-        case .fixed, .moving: yaw = reduceMotion ? 0 : 0.14 - motion * 0.15
-        case .fixedReveal, .movingReveal: yaw = reduceMotion ? 0 : -0.11 + motion * 0.18
-        case .parallel, .finish: yaw = reduceMotion ? 0 : sin(motion * .pi) * 0.14
-        }
+        // Hold the view steady through the pull. A cut has its own short camera move.
+        let yaw: Float = reduceMotion ? 0 : (shot == .opening ? -0.26 : (1 - frame.cameraProgress) * 0.23)
         let visibleWidth: Float = pair ? 3.9 : 2.85
         let span: Float = max(3.55, visibleWidth / max(aspect, 0.35))
         let distance: Float = span * 0.94

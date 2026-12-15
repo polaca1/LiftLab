@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - name: Check pulley physics and 180-second storyboard
+      - name: Check pulley physics and shared rope interaction
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version | grep -Eq "^27(\.|$)"
@@ -41,6 +41,8 @@ jobs:
           xcrun lipo "$app/LiftLab" -verify_arch arm64
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
           test -s "$app/LiftLabScore.m4a"
+          test -s "$app/RopeFibre.wav"
+          test -s "$app/RopeSeat.wav"
           ditto "$app" "$RUNNER_TEMP/package/Payload/LiftLab.app"
           (cd "$RUNNER_TEMP/package" && zip -q -r "$GITHUB_WORKSPACE/dist/LiftLab-unsigned.ipa" Payload)
 
