@@ -104,7 +104,7 @@ private struct ProjectionView: View {
                 .accessibilityHidden(true)
         }
         .clipped()
-        .sensoryFeedback(.impact(weight: .soft, intensity: 0.55), trigger: playback.currentShot) { old, new in
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.55), trigger: playback.currentShot) { old, new in
             haptics && playback.running && new.rawValue == old.rawValue + 1
                 && (new == .fixedReveal || new == .movingReveal || new == .finish)
         }

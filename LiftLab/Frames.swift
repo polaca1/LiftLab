@@ -263,13 +263,13 @@ private final class PulleyRig {
         }
     }
 
-    private func cylinder(radius: Float, length: Float, material: any Material) -> ModelEntity {
+    private func cylinder(radius: Float, length: Float, material: any RealityKit.Material) -> ModelEntity {
         let model = ModelEntity(mesh: Self.unitCylinder, materials: [material])
         model.scale = [radius, length, radius]
         return model
     }
 
-    private func box(_ size: SIMD3<Float>, radius: Float, material: any Material) -> ModelEntity {
+    private func box(_ size: SIMD3<Float>, radius: Float, material: any RealityKit.Material) -> ModelEntity {
         ModelEntity(mesh: .generateBox(size: size, cornerRadius: radius), materials: [material])
     }
 }
