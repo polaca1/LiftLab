@@ -188,7 +188,8 @@ private final class PulleyRig {
         if moving {
             let lowerCenter: SIMD3<Float> = [Self.loadX, loadY + 0.53, 0]
             lower.position = lowerCenter
-            lower.orientation = simd_quatf(angle: -rise / radius, axis: [0, 0, 1])
+            // The anchored left strand stays still at the tangent as the wheel rises.
+            lower.orientation = simd_quatf(angle: rise / radius, axis: [0, 0, 1])
             arc(lowerArc, around: lowerCenter, above: false)
             segment(straight[1], from: [Self.loadX - radius, 1.60, z],
                     to: [Self.loadX - radius, lowerCenter.y, z])

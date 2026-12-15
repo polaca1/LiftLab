@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.1 · Giro de la polea móvil
+
+- El giro de la rueda inferior sigue el tramo anclado, que queda quieto en el punto de contacto mientras sube la carga.
+
 ## 0.3.0 · El peso de levantar
 
 - Presentación automática de 3:00 en español, con opción en inglés.
