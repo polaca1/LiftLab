@@ -59,6 +59,10 @@ private struct ProjectionView: View {
         .background(.black)
         .foregroundStyle(.white)
         .statusBarHidden()
+        .onAppear {
+            let time = UserDefaults.standard.double(forKey: "liftrender")
+            playback.seek(to: time)
+        }
         .onReceive(ticks) { _ in
             if playback.running { playback.sample() }
         }
