@@ -10,24 +10,24 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
+      - name: Build simulator app
+        run: |
+          xcodebuild -project LiftLab.xcodeproj -scheme LiftLab -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim-build" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build
       - name: Boot iPhone simulator
         id: phone
         run: |
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json, sys; data=json.load(sys.stdin)["devices"]; print(next(d["udid"] for r in reversed(sorted(data)) if "iOS-27-" in r for d in data[r] if d["name"].startswith("iPhone")))')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$udid"
-      - name: Build simulator app
-        run: |
-          xcodebuild -project LiftLab.xcodeproj -scheme LiftLab -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/sim-build" CODE_SIGNING_ALLOWED=NO build
       - name: Capture the opening and both mechanisms
         env:
           UDID: ${{ steps.phone.outputs.udid }}
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --wifiMode active --batteryState unplugged --batteryLevel 100
-          xcrun simctl install "$UDID" "$RUNNER_TEMP/sim-build/Build/Products/Debug-iphonesimulator/LiftLab.app"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/sim-build/Build/Products/Release-iphonesimulator/LiftLab.app"
           mkdir -p shots
           for second in 0 49 95 147; do
             xcrun simctl launch --terminate-running-process "$UDID" com.liftlab.beta -liftrender "$second"
