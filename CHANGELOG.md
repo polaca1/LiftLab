@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.5.0 · Agarra la cuerda
+
+- Polea operativa desde que se abre la app. El dedo agarra la cuerda visible en 3D.
+- La partitura continúa durante todo el recorrido. El gesto modifica su filtro y volumen.
+- Lecturas identificadas de cuerda, altura y fuerza. Tope independiente en la escena comparativa.
+
 ## 0.4.0 · Tira de la cuerda
 
 - Control directo del recorrido con arrastre, alternativa de pasos y ajuste con VoiceOver.

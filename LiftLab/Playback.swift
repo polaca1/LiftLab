@@ -4,9 +4,10 @@ import Observation
 @MainActor
 @Observable
 final class Playback {
-    private(set) var run = LiftRun(shot: .opening)
+    private(set) var run = LiftRun(shot: .fixed)
     private(set) var cameraProgress: Float = 0
     private(set) var contact: Float = 0
+    private(set) var grasp: RopeSide?
     var shot: Shot { run.shot }
     var pullingEnabled: Bool { run.shot.canPull && !run.complete }
 
@@ -19,6 +20,11 @@ final class Playback {
         sound.configure(music: music, effects: effects, haptics: haptics)
     }
 
+    func begin(side: RopeSide) {
+        guard !suspended, pullingEnabled else { return }
+        grasp = side
+    }
+
     func advance(reduceMotion: Bool) {
         guard !shot.canPull || run.complete else { return }
         release()
@@ -26,18 +32,13 @@ final class Playback {
         let next = shot.next
         run = LiftRun(shot: next)
         cameraProgress = reduceMotion ? 1 : 0
-        if next == .opening {
-            sound.suspend()
-        } else {
-            sound.enter(next)
-        }
     }
 
     func pull(_ distance: Double, interval: Double) {
         guard !suspended, pullingEnabled else { return }
         var result = run
         let previous = result.rope
-        let movement = result.pull(distance)
+        let movement = result.pull(distance, from: grasp)
         guard movement != 0 else { return }
 
         let speed = min(abs(movement) / max(interval, 1.0 / 90), 3)
@@ -50,8 +51,8 @@ final class Playback {
         if result.complete || fixedSeated {
             sound.seat(moving: shot != .fixed && !fixedSeated)
         }
-        if result.complete {
-            release()
+        if result.complete || (fixedSeated && grasp == .fixed) {
+            stopMotion()
         } else {
             sound.move(speed: speed, moving: shot == .moving || (shot == .parallel && result.rope >= 1), notch: passedNotch && !fixedSeated)
         }
@@ -62,16 +63,21 @@ final class Playback {
     }
 
     func release() {
-        let hadContact = contact > 0
-        if hadContact { contact = 0 }
+        grasp = nil
+        stopMotion()
+    }
+
+    private func stopMotion() {
+        if contact > 0 { contact = 0 }
         sound.release()
     }
 
     func tick(reduceMotion: Bool) {
         guard !suspended else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        if contact > 0 && now - lastMovement > 0.10 { release() }
-        if cameraProgress < 1 {
+        if contact > 0 && now - lastMovement > 0.10 { stopMotion() }
+        sound.tick()
+        if grasp == nil && cameraProgress < 1 {
             let time = Float(min(max((now - shotBegan) / 0.85, 0), 1))
             cameraProgress = reduceMotion ? 1 : time * time * (3 - 2 * time)
         }
@@ -84,9 +90,8 @@ final class Playback {
     }
 
     func resume() {
-        guard suspended else { return }
         suspended = false
-        if shot != .opening { sound.resume() }
+        sound.resume()
     }
 
     var frame: ProjectionFrame {
@@ -96,7 +101,8 @@ final class Playback {
             fixedHeight: end ? 1 : Float(run.fixed.height),
             movingHeight: end ? 1 : Float(run.moving.height),
             cameraProgress: cameraProgress,
-            contact: contact
+            contact: contact,
+            grasp: grasp
         )
     }
 }

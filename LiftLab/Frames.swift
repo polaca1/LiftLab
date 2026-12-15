@@ -10,6 +10,9 @@ struct PulleyStage: UIViewRepresentable {
     let frame: ProjectionFrame
     let reduceMotion: Bool
     let aspect: CGFloat
+    let onGrab: (RopeSide) -> Void
+    let onPull: (Double, Double) -> Void
+    let onRelease: () -> Void
 
     func makeCoordinator() -> SceneDirector { SceneDirector() }
 
@@ -18,18 +21,44 @@ struct PulleyStage: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: ARView, context: Context) {
-        context.coordinator.render(frame, reduceMotion: reduceMotion, aspect: Float(aspect))
+        let director = context.coordinator
+        director.onGrab = onGrab
+        director.onPull = onPull
+        director.onRelease = onRelease
+        director.render(frame, reduceMotion: reduceMotion, aspect: Float(aspect))
     }
 }
 
 @MainActor
-final class SceneDirector {
+final class SceneDirector: NSObject, UIGestureRecognizerDelegate {
     let view = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
     private let camera = PerspectiveCamera()
     private let fixed = PulleyRig(moving: false, tint: copper)
     private let moving = PulleyRig(moving: true, tint: cyan)
 
-    init() {
+    var onGrab: ((RopeSide) -> Void)?
+    var onPull: ((Double, Double) -> Void)?
+    var onRelease: (() -> Void)?
+
+    private struct Grip {
+        let side: RopeSide
+        let pointsPerMetre: CGFloat
+        let distance: CGFloat
+    }
+
+    private var frame: ProjectionFrame?
+    private var pendingGrip: Grip?
+    private var activeGrip: Grip?
+    private var previousY: CGFloat = 0
+    private var previousTime: TimeInterval = 0
+
+    override init() {
+        super.init()
+        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragRope(_:)))
+        drag.maximumNumberOfTouches = 1
+        drag.delegate = self
+        view.addGestureRecognizer(drag)
+
         view.environment.background = .color(.black)
         let world = AnchorEntity(world: SIMD3<Float>(repeating: 0))
         view.scene.addAnchor(world)
@@ -56,8 +85,9 @@ final class SceneDirector {
     }
 
     func render(_ frame: ProjectionFrame, reduceMotion: Bool, aspect: Float) {
+        self.frame = frame
         let shot = frame.shot
-        let pair = shot == .opening || shot == .parallel || shot == .finish
+        let pair = shot == .parallel || shot == .finish
         let focusOnMoving = shot == .moving
         fixed.root.isEnabled = pair || !focusOnMoving
         moving.root.isEnabled = pair || focusOnMoving
@@ -65,20 +95,83 @@ final class SceneDirector {
         if fixed.root.isEnabled {
             fixed.root.position = [pair ? -0.99 : 0, 0, 0]
             fixed.root.scale = SIMD3(repeating: pair ? 0.79 : 1)
-            fixed.update(lift: frame.fixedHeight, highlight: frame.contact > 0 || frame.fixedHeight == 1)
+            fixed.update(lift: frame.fixedHeight, highlight: frame.grasp == .fixed || frame.contact > 0 || frame.fixedHeight == 1)
         }
         if moving.root.isEnabled {
             moving.root.position = [pair ? 0.99 : 0, 0, 0]
             moving.root.scale = SIMD3(repeating: pair ? 0.79 : 1)
-            moving.update(lift: frame.movingHeight, highlight: frame.contact > 0 || frame.movingHeight == 1)
+            moving.update(lift: frame.movingHeight, highlight: frame.grasp == .moving || frame.contact > 0 || frame.movingHeight == 1)
         }
 
         // Hold the view steady through the pull. A cut has its own short camera move.
-        let yaw: Float = reduceMotion ? 0 : (shot == .opening ? -0.26 : (1 - frame.cameraProgress) * 0.23)
-        let visibleWidth: Float = pair ? 3.9 : 2.85
-        let span: Float = max(3.55, visibleWidth / max(aspect, 0.35))
+        let yaw: Float = reduceMotion ? 0 : (1 - frame.cameraProgress) * 0.19
+        let visibleWidth: Float = pair ? 3.62 : 2.45
+        let span: Float = max(3.30, visibleWidth / max(aspect, 0.35))
         let distance: Float = span * 0.94
         camera.look(at: [0, 0.12, 0], from: [sin(yaw) * distance, 0.48, cos(yaw) * distance], relativeTo: nil)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let frame, frame.shot.canPull else { return false }
+        let point = touch.location(in: view)
+        var candidates: [Grip] = []
+        if fixed.root.isEnabled, frame.fixedHeight < 1, let hit = hit(point, on: fixed, side: .fixed) {
+            candidates.append(hit)
+        }
+        if moving.root.isEnabled, frame.movingHeight < 1, let hit = hit(point, on: moving, side: .moving) {
+            candidates.append(hit)
+        }
+        pendingGrip = candidates.min { $0.distance < $1.distance }
+        return pendingGrip != nil
+    }
+
+    private func hit(_ point: CGPoint, on rig: PulleyRig, side: RopeSide) -> Grip? {
+        let cable = rig.freeCable
+        guard let start = view.project(cable.start), let end = view.project(cable.end),
+              let lowered = view.project(cable.end - [0, rig.travelPerMetre, 0]) else { return nil }
+        let distance = ropeHitDistance(point, start: start, end: end)
+        let pointsPerMetre = abs(lowered.y - end.y)
+        guard distance <= 24, pointsPerMetre > 10 else { return nil }
+        return Grip(side: side, pointsPerMetre: pointsPerMetre, distance: distance)
+    }
+
+    @objc private func dragRope(_ recognizer: UIPanGestureRecognizer) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let y = recognizer.translation(in: view).y
+        switch recognizer.state {
+        case .began:
+            guard let grip = pendingGrip else { return }
+            activeGrip = grip
+            pendingGrip = nil
+            previousY = 0
+            previousTime = now - 1.0 / 30
+            onGrab?(grip.side)
+            moveGrip(y: y, at: now)
+        case .changed:
+            moveGrip(y: y, at: now)
+        case .ended:
+            moveGrip(y: y, at: now)
+            clearGrip()
+        case .cancelled, .failed:
+            clearGrip()
+        default:
+            break
+        }
+    }
+
+    private func moveGrip(y: CGFloat, at time: TimeInterval) {
+        guard let grip = activeGrip else { return }
+        let metres = Double((y - previousY) / grip.pointsPerMetre)
+        let interval = time - previousTime
+        previousY = y
+        previousTime = time
+        onPull?(metres, interval)
+    }
+
+    private func clearGrip() {
+        if activeGrip != nil { onRelease?() }
+        pendingGrip = nil
+        activeGrip = nil
     }
 }
 
@@ -153,8 +246,13 @@ private final class PulleyRig {
         }
         root.addChild(load)
 
-        let handle = box([0.104, 0.23, 0.085], radius: 0.038, material: enamel)
-        grip.addChild(handle)
+        let knot = ModelEntity(mesh: .generateSphere(radius: 0.065), materials: [ropeMaterial])
+        knot.scale = [0.85, 1.34, 0.81]
+        grip.addChild(knot)
+        let tail = cylinder(radius: 0.014, length: 0.084, material: ropeMaterial)
+        tail.position = [0.017, -0.066, 0]
+        tail.orientation = simd_quatf(angle: 0.24, axis: [0, 0, 1])
+        grip.addChild(tail)
         root.addChild(grip)
         straight = makeRopePieces(moving ? 3 : 2)
         upperArc = makeRopePieces(20)
@@ -162,6 +260,14 @@ private final class PulleyRig {
     }
 
     private var topX: Float { Self.loadX + Self.radius * (moving ? 2 : 1) }
+
+    var travelPerMetre: Float { Self.travel * root.scale.y }
+
+    var freeCable: (start: SIMD3<Float>, end: SIMD3<Float>) {
+        let crown = SIMD3<Float>(topX + Self.radius, Self.crownY, 0.055)
+        return (root.convert(position: crown, to: nil), grip.position(relativeTo: nil))
+    }
+
 
     func update(lift: Float, highlight: Bool) {
         let rise = lift * Self.travel

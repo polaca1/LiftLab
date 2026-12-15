@@ -59,7 +59,10 @@ private struct ProjectionView: View {
         .background(.black)
         .foregroundStyle(.white)
         .statusBarHidden()
-        .onAppear(perform: configureSound)
+        .onAppear {
+            configureSound()
+            if scenePhase == .active { playback.resume() }
+        }
         .onReceive(ticks) { _ in playback.tick(reduceMotion: reduceMotion) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active && !showingOptions { playback.resume() }
@@ -104,12 +107,7 @@ private struct ProjectionView: View {
 
     private var controls: some View {
         Group {
-            if playback.pullingEnabled {
-                Button(language.text("Tirar 25 cm", "Pull 25 cm"), systemImage: "arrow.down") { playback.step(0.25) }
-                    .buttonStyle(.glass)
-                    .frame(minHeight: 44)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
+            if !playback.pullingEnabled {
                 Button {
                     playback.advance(reduceMotion: reduceMotion)
                 } label: {
@@ -128,7 +126,6 @@ private struct ProjectionView: View {
 
     private var action: String {
         switch playback.shot {
-        case .opening: language.text("Empezar", "Begin")
         case .fixed: language.text("Cambiar de polea", "Switch pulleys")
         case .moving: language.text("Ponerlas juntas", "Compare side by side")
         case .parallel: language.text("Ver el resultado", "See the result")
@@ -178,52 +175,14 @@ private struct StagePanel: View {
         GeometryReader { proxy in
             let size: CGSize = proxy.size
             let aspect: CGFloat = size.width / max(size.height, 1)
-            ZStack(alignment: .trailing) {
-                PulleyStage(frame: playback.frame, reduceMotion: reduceMotion, aspect: aspect)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-                if playback.pullingEnabled {
-                    PullRail(playback: playback, language: language, height: size.height)
-                        .id(playback.shot)
-                }
-            }
+            PulleyStage(
+                frame: playback.frame, reduceMotion: reduceMotion, aspect: aspect,
+                onGrab: playback.begin, onPull: playback.pull, onRelease: playback.release
+            )
         }
         .clipped()
-    }
-}
-
-private struct PullRail: View {
-    let playback: Playback
-    let language: Language
-    let height: CGFloat
-    @GestureState private var held = false
-    @State private var lastTranslation: CGFloat = 0
-    @State private var lastTime: Date?
-
-    var body: some View {
-        let span: CGFloat = max(56, min(height * 0.43, 220))
-        let fraction: Double = playback.run.rope / max(1, playback.run.target)
-        ZStack(alignment: .top) {
-            Capsule()
-                .fill(.white.opacity(0.22))
-                .frame(width: 1, height: span)
-                .padding(.top, 21)
-            Image(systemName: "arrow.down")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(held ? .black : .white)
-                .frame(width: 42, height: 42)
-                .background(held ? Color.white : Color(white: 0.14), in: .circle)
-                .overlay { Circle().strokeBorder(.white.opacity(0.30), lineWidth: 1) }
-                .offset(y: span * fraction)
-        }
-        .frame(width: 65, height: span + 42, alignment: .top)
-        .contentShape(Rectangle())
-        .gesture(pullGesture)
-        .onChange(of: held) { _, value in
-            if !value { reset() }
-        }
-        .onDisappear(perform: reset)
         .accessibilityElement(children: .ignore)
+        .accessibilityHidden(!playback.pullingEnabled)
         .accessibilityLabel(language.text("Cuerda", "Rope"))
         .accessibilityValue(playback.run.rope.formatted(.number.precision(.fractionLength(2))) + " m")
         .accessibilityHint(language.text("Ajusta para tirar o devolver cuerda.", "Adjust to pull or return rope."))
@@ -234,28 +193,6 @@ private struct PullRail: View {
             @unknown default: break
             }
         }
-    }
-
-    private var pullGesture: some Gesture {
-        DragGesture(minimumDistance: 1)
-            .updating($held) { _, held, _ in held = true }
-            .onChanged(process)
-            .onEnded { _ in reset() }
-    }
-
-    private func process(_ drag: DragGesture.Value) {
-        let length = max(120, min(height * 0.41, 202))
-        let delta = Double((drag.translation.height - lastTranslation) / length)
-        let interval = lastTime.map { drag.time.timeIntervalSince($0) } ?? 1.0 / 30
-        lastTranslation = drag.translation.height
-        lastTime = drag.time
-        playback.pull(delta, interval: interval)
-    }
-
-    private func reset() {
-        lastTranslation = 0
-        lastTime = nil
-        playback.release()
     }
 }
 
@@ -270,7 +207,7 @@ private struct LiftNarration: View {
         VStack(alignment: .leading, spacing: 8) {
             if run.shot.canPull { readout }
             Text(title)
-                .font(.system(run.shot == .opening ? .largeTitle : .title, design: .serif, weight: .medium))
+                .font(.system(.title, design: .serif, weight: .medium))
                 .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)
             Text(caption)
@@ -281,24 +218,31 @@ private struct LiftNarration: View {
         .frame(maxWidth: .infinity, minHeight: 116, alignment: .bottomLeading)
     }
 
-    @ViewBuilder private var readout: some View {
-        if run.shot == .parallel {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 15) { heights }
-                VStack(alignment: .leading, spacing: 4) { heights }
-            }
-            .font(.caption.monospacedDigit())
-        } else {
-            let force = run.shot == .fixed ? run.fixed.force : run.moving.force
-            Text("\(metres(run.rope))  ·  ≈\(Int(force.rounded())) N")
-                .font(.footnote.monospacedDigit())
-                .foregroundStyle(run.shot == .fixed ? amber : cyan)
+    private var readout: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { measurements }
+            VStack(alignment: .leading, spacing: 5) { measurements }
         }
+        .font(.caption.monospacedDigit())
+        .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var heights: some View {
-        Text(language.text("Fija", "Fixed") + " " + metres(run.fixed.height)).foregroundStyle(amber)
-        Text(language.text("Móvil", "Moving") + " " + metres(run.moving.height)).foregroundStyle(cyan)
+    @ViewBuilder private var measurements: some View {
+        Text(language.text("Cuerda", "Rope") + " " + metres(run.rope))
+            .foregroundStyle(.white.opacity(0.85))
+        switch run.shot {
+        case .parallel:
+            Text(language.text("Fija", "Fixed") + " " + metres(run.fixed.height)).foregroundStyle(amber)
+            Text(language.text("Móvil", "Moving") + " " + metres(run.moving.height)).foregroundStyle(cyan)
+        case .fixed, .moving:
+            let model = run.shot == .fixed ? run.fixed : run.moving
+            Text(language.text("Altura", "Height") + " " + metres(model.height))
+                .foregroundStyle(run.shot == .fixed ? amber : cyan)
+            Text(language.text("Fuerza", "Force") + " ≈\(Int(model.force.rounded())) N")
+                .foregroundStyle(.white.opacity(0.74))
+        case .finish:
+            EmptyView()
+        }
     }
 
     private func metres(_ value: Double) -> String {
@@ -308,7 +252,6 @@ private struct LiftNarration: View {
 
     private var title: String {
         switch run.shot {
-        case .opening: language.text("El peso de levantar", "The weight of lifting")
         case .fixed: language.text("Polea fija", "Fixed pulley")
         case .moving: language.text("Polea móvil", "Moving pulley")
         case .parallel: language.text("Un tirón, dos alturas", "One pull, two heights")
@@ -318,34 +261,31 @@ private struct LiftNarration: View {
 
     private var caption: String {
         switch run.shot {
-        case .opening:
-            language.text("La misma carga, dos maneras de subirla. El ritmo lo marcas tú.",
-                          "The same load, two ways to lift it. You set the pace.")
         case .fixed:
             if run.complete {
                 language.text("Bajaste 1 m de cuerda. La carga subió 1 m.", "You pulled 1 m of rope. The load rose 1 m.")
             } else {
-                language.text("Desliza la flecha hacia abajo. La rueda gira en su sitio.",
-                              "Drag the arrow down. The wheel turns in place.")
+                language.text("Agarra el cabo ámbar y tira hacia abajo. La rueda gira en su sitio.",
+                              "Grab the amber rope and pull down. The wheel turns in place.")
             }
         case .moving:
             if run.complete {
                 language.text("Dos tramos reparten la carga. Tiraste de 2 m de cuerda con la mitad de fuerza.",
                               "Two strands share the load. You pulled 2 m of rope with half the force.")
             } else {
-                language.text("Tira otra vez. Ahora la rueda inferior sube junto a la carga.",
-                              "Pull again. Now the lower wheel rises with the load.")
+                language.text("Tira del cabo azul. Ahora la rueda inferior sube junto a la carga.",
+                              "Pull the blue rope. Now the lower wheel rises with the load.")
             }
         case .parallel:
             if run.complete {
                 language.text("Las dos llegaron a 1 m. La móvil necesitó el doble de cuerda.",
                               "Both reached 1 m. The moving pulley needed twice the rope.")
             } else if run.rope >= 1 {
-                language.text("La fija ya llegó. Sigue tirando para que la móvil la alcance.",
-                              "The fixed pulley has arrived. Keep pulling so the moving pulley can catch up.")
+                language.text("La fija ya llegó. Tira del cabo azul para que la móvil la alcance.",
+                              "The fixed pulley has arrived. Pull the blue rope so the moving pulley can catch up.")
             } else {
-                language.text("La misma distancia de cuerda entra en ambos mecanismos. Mira cuál llega primero.",
-                              "The same length of rope goes through both mechanisms. See which arrives first.")
+                language.text("Tira de un cabo. Las dos reciben el mismo recorrido hasta que la primera llega al tope.",
+                              "Pull either end. Both get the same length of rope until the first reaches its stop.")
             }
         case .finish:
             language.text("98 N × 1 m o 49 N × 2 m: unos 98 J en ambos casos. En una polea real, el rozamiento añade trabajo.",

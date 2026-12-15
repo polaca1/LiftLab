@@ -10,29 +10,35 @@ enum Language: String, CaseIterable {
 }
 
 enum Shot: Int {
-    case opening, fixed, moving, parallel, finish
+    case fixed, moving, parallel, finish
 
-    var canPull: Bool { self == .fixed || self == .moving || self == .parallel }
+    var canPull: Bool { self != .finish }
 
     var next: Shot {
         switch self {
-        case .opening: .fixed
         case .fixed: .moving
         case .moving: .parallel
         case .parallel: .finish
-        case .finish: .opening
+        case .finish: .fixed
         }
     }
+}
 
-    var musicCue: Double {
-        switch self {
-        case .opening: 0
-        case .fixed: 33
-        case .moving: 78
-        case .parallel: 129
-        case .finish: 159
-        }
-    }
+enum RopeSide {
+    case fixed, moving
+
+    var reach: Double { self == .fixed ? 1 : 2 }
+}
+
+/// Screen-space distance to the finite free strand, including either end.
+func ropeHitDistance(_ point: CGPoint, start: CGPoint, end: CGPoint) -> CGFloat {
+    let dx = end.x - start.x
+    let dy = end.y - start.y
+    let lengthSquared = dx * dx + dy * dy
+    guard lengthSquared > 0 else { return hypot(point.x - end.x, point.y - end.y) }
+    let fraction = ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared
+    let projection = min(max(fraction, 0), 1)
+    return hypot(point.x - (start.x + projection * dx), point.y - (start.y + projection * dy))
 }
 
 /// A common input, measured in metres of rope. Each mechanism has its own travel.
@@ -46,7 +52,7 @@ struct LiftRun {
         switch shot {
         case .fixed: fixed.targetHeight * fixed.rig.advantage
         case .moving, .parallel: moving.targetHeight * moving.rig.advantage
-        case .opening, .finish: 0
+        case .finish: 0
         }
     }
 
@@ -54,10 +60,12 @@ struct LiftRun {
 
     /// Return the amount the input actually moved, after applying both end stops.
     @discardableResult
-    mutating func pull(_ distance: Double) -> Double {
+    mutating func pull(_ distance: Double, from side: RopeSide? = nil) -> Double {
         guard shot.canPull, distance.isFinite else { return 0 }
         let previous = rope
-        rope = min(max(rope + distance, 0), target)
+        let limit = shot == .parallel ? min(target, side?.reach ?? target) : target
+        guard previous <= limit else { return 0 }
+        rope = min(max(rope + distance, 0), limit)
         // Recompute from the shared rope position. The fixed side remains seated
         // above one metre, including when rewinding the shared input from two.
         fixed.height = 0
@@ -74,4 +82,5 @@ struct ProjectionFrame {
     let movingHeight: Float
     let cameraProgress: Float
     let contact: Float
+    let grasp: RopeSide?
 }

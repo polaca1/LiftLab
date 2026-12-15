@@ -42,3 +42,19 @@ for shot in [Shot.fixed, .moving] {
     precondition(run.complete)
 }
 print("Shared rope, rewind, end stops and equal work passed")
+
+var heldPair = LiftRun(shot: .parallel)
+close(heldPair.pull(3, from: .fixed), 1)
+close(heldPair.pull(0.25, from: .fixed), 0)
+close(heldPair.moving.height, 0.5)
+close(heldPair.pull(0.5, from: .moving), 0.5)
+close(heldPair.pull(0.25, from: .fixed), 0)
+close(heldPair.pull(0.5, from: .moving), 0.5)
+precondition(heldPair.complete)
+
+let top = CGPoint(x: 125, y: 55)
+let end = CGPoint(x: 125, y: 185)
+close(Double(ropeHitDistance(CGPoint(x: 139, y: 100), start: top, end: end)), 14)
+close(Double(ropeHitDistance(CGPoint(x: 125, y: 210), start: top, end: end)), 25)
+close(Double(ropeHitDistance(end, start: top, end: end)), 0)
+print("Projected-rope hit geometry and individual stops passed")

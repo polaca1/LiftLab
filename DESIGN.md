@@ -4,14 +4,16 @@ LiftLab tiene una idea que sí merece una presentación propia: con dos máquina
 
 | Escena | Qué hace la persona | Qué muestra la maqueta |
 | --- | --- | --- |
-| Polea fija | Tira del control o usa el botón de pasos. | El extremo baja lo que la carga sube. |
+| Polea fija | Agarra y arrastra el tramo libre de cuerda en la propia maqueta. | El extremo baja lo que la carga sube. |
 | Polea móvil | Tira de nuevo, con pausas si lo necesita. | La polea inferior se mueve con la carga. Dos tramos comparten su peso. |
-| Las dos juntas | Mueve el mismo control y sigue después del primer golpe. | Con 1 m de cuerda, una carga llega a 1 m y la otra se queda en 0,5 m. La primera queda en el tope mientras la segunda termina la elevación. |
+| Las dos juntas | Agarra cualquier cabo y, tras el primer tope, continúa desde la cuerda azul. | Con 1 m de cuerda, una carga llega a 1 m y la otra se queda en 0,5 m. La primera queda en el tope mientras la segunda termina la elevación. |
 | Cierre | Mira el resultado o repite el recorrido. | La misma elevación consume unos 98 J en ambas configuraciones ideales. |
 
 RealityKit mantiene la geometría instalada y actualiza sus transformaciones al mover la cuerda. La cámara se asienta antes de quedar fija para cada experimento. Alrededor de tres minutos, el recorrido deja tiempo para observar y repetir. El avance depende del gesto y no de un temporizador.
 
-La velocidad efectiva en la cuerda determina la velocidad de reproducción y el volumen del roce. Solo suena cuando la maqueta se mueve. La partitura baja durante el tirón y vuelve al soltar. Una vibración discreta acompaña las marcas de desplazamiento. Los sonidos de cuerda y tope se generan localmente con `Tools/foley.py`. El modelo no simula fricción ni inercia: el sonido y la vibración ayudan a percibir el recorrido.
+La velocidad efectiva en la cuerda determina la velocidad de reproducción y el volumen del roce. Solo suena cuando la maqueta se mueve. La partitura se reproduce con un solo nodo continuo. El movimiento abre un filtro de paso bajo y ajusta el volumen, conservando el punto de reproducción entre escenas. Una vibración discreta acompaña las marcas de desplazamiento. Los sonidos de cuerda y tope se generan localmente con `Tools/foley.py`. El modelo no simula fricción ni inercia: el sonido y la vibración ayudan a percibir el recorrido.
+
+El gesto solo empieza dentro de una tolerancia de 24 puntos respecto al tramo libre proyectado desde RealityKit. Un metro se convierte en la distancia visible que recorre la cuerda en ese encuadre. Cuando la fija llega al tope, su cabo deja de aceptar tirones. Cuerda, altura y fuerza tienen etiquetas y aparecen con el mecanismo correspondiente.
 
 ### Referencias de interfaz y de concurso
 

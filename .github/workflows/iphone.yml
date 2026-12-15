@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - name: Check pulley physics and shared rope interaction
+      - name: Check pulley physics, rope hit geometry and individual stops
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version | grep -Eq "^27(\.|$)"
